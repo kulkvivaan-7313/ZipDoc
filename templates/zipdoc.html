@@ -1,13 +1,76 @@
 <!DOCTYPE html>
-<head>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<html lang="en">
     <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
         <title>ZipDoc - #1 Website for Online Doctor Bookings</title>
     </head>
     <body>
-        <p>Signed in as {{ user.email }}</p>
-        <form method="post" action="{{ url_for('logout') }}">
-            <button type="submit" class="button">Log Out</button>
-        </form>
+        <div class="container">
+            <p>Signed in as {{ user.email }}</p>
+
+            <div id="zipbot-interface">
+                <h1>Ask ZipBot</h1>
+                <p>Describe your medical needs and where you need a doctor.</p>
+
+                <form id="zipbot-form">
+                    <label for="zipbot-message">Your message:</label>
+                    <textarea
+                        id="zipbot-message"
+                        name="message"
+                        rows="4"
+                        maxlength="4000"
+                        required
+                    ></textarea>
+                    <button type="submit" class="button">Send</button>
+                </form>
+
+                <p id="zipbot-status" role="status" aria-live="polite"></p>
+                <pre id="zipbot-response"></pre>
+            </div>
+
+            <form method="post" action="{{ url_for('logout') }}">
+                <button type="submit" class="button">Log Out</button>
+            </form>
+        </div>
+
+        <script>
+            const zipbotForm = document.getElementById("zipbot-form");
+            const zipbotMessage = document.getElementById("zipbot-message");
+            const zipbotStatus = document.getElementById("zipbot-status");
+            const zipbotResponse = document.getElementById("zipbot-response");
+
+            zipbotForm.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                zipbotStatus.textContent = "Thinking...";
+                zipbotResponse.textContent = "";
+
+                try {
+                    const response = await fetch("/zipbot-ai", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            message: zipbotMessage.value
+                        })
+                    });
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(data.error || "The request failed.");
+                    }
+
+                    zipbotStatus.textContent = "Response received";
+                    zipbotResponse.textContent = JSON.stringify(data, null, 2);
+                } catch (error) {
+                    zipbotStatus.textContent =
+                        error instanceof Error
+                            ? error.message
+                            : "The request failed.";
+                }
+            });
+        </script>
     </body>
-</head>
+</html>

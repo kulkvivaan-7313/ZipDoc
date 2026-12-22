@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<head>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <head>
+        <title>ZipDoc - #1 Website for Online Doctor Bookings</title>
+    </head>
+</head>
+<html lang="en">
+    <body>
+        <div class="container">
+            <h2>Sign Up</h2>
+            {% if auth_message %}
+                <p role="alert">{{ auth_message }}</p>
+            {% endif %}
+            <p>Welcome to ZipDoc! Sign up with Google to create your account.</p>
+            <form action="{{ url_for('google_signup') }}" method="get">
+                <button type="submit" class="button">Sign Up with Google</button>
+            </form>
+            <a href="{{ url_for('login') }}">Already have an account? Log In!</a>
+            
+        </div>

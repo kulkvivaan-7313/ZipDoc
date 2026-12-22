@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<head>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <head>
+        <title>ZipDoc - #1 Website for Online Doctor Bookings</title>
+    </head>
+    <body>
+        <p>Signed in as {{ user.email }}</p>
+        <form method="post" action="{{ url_for('logout') }}">
+            <button type="submit" class="button">Log Out</button>
+        </form>
+    </body>
+</head>

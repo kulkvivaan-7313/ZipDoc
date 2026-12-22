@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<head>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <head>
+        <title>ZipDoc - #1 Website for Online Doctor Bookings</title>
+    </head>
+</head>
+<html lang="en">
+    <body>
+        <div class="container">
+            <h1>ZipDoc</h1>
+            <p>Welcome to ZipDoc, your #1 website for online doctor bookings. Get Started for FREE!<p>
+            <form action="{{ url_for('signup') }}" method="get">
+                <button type="submit" class="button">Get Started</button>
+            </form>
+            <form action="{{ url_for('login') }}" method="get">
+                <button type="submit" class="button">Log In</button>
+            </form>
+            
+        </div>
+            

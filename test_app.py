@@ -29,6 +29,14 @@ class AuthenticationTests(unittest.TestCase):
             session["auth_mode"] = mode
             session["auth_started_at"] = time.time()
 
+    def authenticate(self, subject="google-existing"):
+        with self.client.session_transaction() as session:
+            session["user"] = {
+                "sub": subject,
+                "email": "existing@example.com",
+                "name": "Existing",
+            }
+
     def callback(self, mode, user_info):
         self.set_auth_flow(mode)
         with (
@@ -122,6 +130,47 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         with self.client.session_transaction() as session:
             self.assertEqual(session["auth_mode"], "signup")
+
+    def test_ai_endpoint_requires_authentication(self):
+        response = self.client.post(
+            "/zipbot-ai",
+            json={"message": "I need a cardiologist in Nanded"},
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_ai_endpoint_returns_engine_result(self):
+        self.authenticate()
+        expected = {
+            "specialty": "Cardiology",
+            "city": "Nanded",
+            "additional_context": None,
+            "needs_clarification": False,
+            "clarification_question": None,
+        }
+        with patch("app.extract_request", return_value=expected):
+            response = self.client.post(
+                "/zipbot-ai",
+                json={"message": "I need a cardiologist in Nanded"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), expected)
+
+    def test_ai_endpoint_rejects_invalid_message(self):
+        self.authenticate()
+        response = self.client.post("/zipbot-ai", json={"message": "   "})
+        self.assertEqual(response.status_code, 400)
+
+    def test_ai_endpoint_handles_engine_failure(self):
+        self.authenticate()
+        with patch("app.extract_request", side_effect=ValueError("invalid AI JSON")):
+            response = self.client.post(
+                "/zipbot-ai",
+                json={"message": "I need a cardiologist"},
+            )
+
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.get_json(), {"error": "AI service unavailable"})
 
 
 if __name__ == "__main__":

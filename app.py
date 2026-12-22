@@ -7,6 +7,8 @@ import flask
 from authlib.integrations.flask_client import OAuth
 from authlib.integrations.base_client.errors import OAuthError
 from dotenv import load_dotenv
+from requests.exceptions import RequestException
+from ai_engine import extract_request
 
 
 load_dotenv()
@@ -24,6 +26,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "0") == "1",
+    MAX_AI_MESSAGE_LENGTH=4000,
 )
 
 oauth = OAuth(app)
@@ -206,6 +209,31 @@ def logout():
 
 
 init_db()
+
+@app.route("/zipbot-ai", methods=["POST"])
+def zipbot_ai():
+    if authenticated_user() is None:
+        return flask.jsonify({"error": "Unauthorized"}), 401
+
+    data = flask.request.get_json(silent=True)
+    if not isinstance(data, dict) or "message" not in data:
+        return flask.jsonify({"error": "Invalid request"}), 400
+
+    user_message = data["message"]
+    if (
+        not isinstance(user_message, str)
+        or not user_message.strip()
+        or len(user_message) > app.config["MAX_AI_MESSAGE_LENGTH"]
+    ):
+        return flask.jsonify({"error": "Invalid message"}), 400
+
+    try:
+        result = extract_request(user_message)
+    except (ConnectionError, RequestException, ValueError):
+        app.logger.exception("AI request failed")
+        return flask.jsonify({"error": "AI service unavailable"}), 502
+
+    return flask.jsonify(result)
 
 
 if __name__ == "__main__":

@@ -179,4 +179,17 @@ def extract_request(user_prompt):
         if result[key] == "null":
             result[key] = None
 
+    if isinstance(result["city"], str) and not result["city"].strip():
+        result["city"] = None
+
+    if (
+        result["city"] is None
+        and result["additional_context"] not in (
+            "potential_emergency",
+            "serious_condition",
+        )
+    ):
+        result["needs_clarification"] = True
+        result["clarification_question"] = "What city should I search in?"
+
     return result

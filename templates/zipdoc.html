@@ -14,6 +14,8 @@
                 <h1>Ask ZipBot</h1>
                 <p>Describe your medical needs and where you need a doctor.</p>
 
+                <div id="zipbot-messages" aria-live="polite"></div>
+
                 <form id="zipbot-form">
                     <label for="zipbot-message">Your message:</label>
                     <textarea
@@ -27,7 +29,6 @@
                 </form>
 
                 <p id="zipbot-status" role="status" aria-live="polite"></p>
-                <pre id="zipbot-response"></pre>
             </div>
 
             <form method="post" action="{{ url_for('logout') }}">
@@ -39,12 +40,40 @@
             const zipbotForm = document.getElementById("zipbot-form");
             const zipbotMessage = document.getElementById("zipbot-message");
             const zipbotStatus = document.getElementById("zipbot-status");
-            const zipbotResponse = document.getElementById("zipbot-response");
+            const zipbotMessages = document.getElementById("zipbot-messages");
+            const zipbotSubmit = zipbotForm.querySelector("button[type='submit']");
+            const conversation = [];
+
+            function addMessage(role, text) {
+                const message = document.createElement("div");
+                message.className = `chat-message ${role}`;
+                message.textContent = text;
+                zipbotMessages.appendChild(message);
+                zipbotMessages.scrollTop = zipbotMessages.scrollHeight;
+            }
+
+            function getAssistantMessage(data) {
+                if (data.clarification_question) {
+                    return data.clarification_question;
+                }
+                if (data.specialty && data.city) {
+                    return `I found ${data.specialty} in ${data.city}.`;
+                }
+                return "I need a little more information.";
+            }
 
             zipbotForm.addEventListener("submit", async (event) => {
                 event.preventDefault();
+                const message = zipbotMessage.value.trim();
+                if (!message) {
+                    return;
+                }
+
+                addMessage("user", message);
+                conversation.push({ role: "user", content: message });
+                zipbotMessage.value = "";
                 zipbotStatus.textContent = "Thinking...";
-                zipbotResponse.textContent = "";
+                zipbotSubmit.disabled = true;
 
                 try {
                     const response = await fetch("/zipbot-ai", {
@@ -53,7 +82,10 @@
                             "Content-Type": "application/json"
                         },
                         body: JSON.stringify({
-                            message: zipbotMessage.value
+                            message,
+                            conversation: conversation
+                                .slice(0, -1)
+                                .slice(-20)
                         })
                     });
                     const data = await response.json();
@@ -62,13 +94,24 @@
                         throw new Error(data.error || "The request failed.");
                     }
 
-                    zipbotStatus.textContent = "Response received";
-                    zipbotResponse.textContent = JSON.stringify(data, null, 2);
+                    const assistantMessage = getAssistantMessage(data);
+                    addMessage("assistant", assistantMessage);
+                    conversation.push({
+                        role: "assistant",
+                        content: assistantMessage
+                    });
+                    zipbotStatus.textContent = "";
                 } catch (error) {
-                    zipbotStatus.textContent =
+                    const errorMessage =
                         error instanceof Error
                             ? error.message
                             : "The request failed.";
+                    addMessage("assistant", errorMessage);
+                    zipbotStatus.textContent = "";
+                    conversation.pop();
+                } finally {
+                    zipbotSubmit.disabled = false;
+                    zipbotMessage.focus();
                 }
             });
         </script>

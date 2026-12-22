@@ -27,6 +27,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "0") == "1",
     MAX_AI_MESSAGE_LENGTH=4000,
+    MAX_AI_CONVERSATION_MESSAGES=20,
 )
 
 oauth = OAuth(app)
@@ -109,6 +110,38 @@ def authenticated_user():
 
 def auth_message():
     return flask.session.pop("auth_message", None)
+
+
+def build_ai_prompt(data):
+    user_message = data["message"]
+    conversation = data.get("conversation", [])
+
+    if not isinstance(conversation, list):
+        raise ValueError("Invalid conversation")
+    if len(conversation) > app.config["MAX_AI_CONVERSATION_MESSAGES"]:
+        raise ValueError("Conversation is too long")
+
+    prompt_lines = []
+    for entry in conversation:
+        if not isinstance(entry, dict):
+            raise ValueError("Invalid conversation entry")
+
+        role = entry.get("role")
+        content = entry.get("content")
+        if role not in ("user", "assistant"):
+            raise ValueError("Invalid conversation role")
+        if (
+            not isinstance(content, str)
+            or not content.strip()
+            or len(content) > app.config["MAX_AI_MESSAGE_LENGTH"]
+        ):
+            raise ValueError("Invalid conversation content")
+
+        speaker = "User" if role == "user" else "Assistant"
+        prompt_lines.append(f"{speaker}: {content}")
+
+    prompt_lines.append(f"User: {user_message}")
+    return "\n".join(prompt_lines)
 
 
 @app.route("/")
@@ -228,7 +261,12 @@ def zipbot_ai():
         return flask.jsonify({"error": "Invalid message"}), 400
 
     try:
-        result = extract_request(user_message)
+        prompt = build_ai_prompt(data)
+    except ValueError:
+        return flask.jsonify({"error": "Invalid conversation"}), 400
+
+    try:
+        result = extract_request(prompt)
     except (ConnectionError, RequestException, ValueError):
         app.logger.exception("AI request failed")
         return flask.jsonify({"error": "AI service unavailable"}), 502

@@ -50,6 +50,16 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.location, "/login")
 
+    def test_zipdoc_renders_conversation_interface(self):
+        self.authenticate()
+        response = self.client.get("/zipdoc")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.get_data(as_text=True)
+        self.assertIn('id="zipbot-messages"', body)
+        self.assertIn('id="zipbot-form"', body)
+        self.assertIn('fetch("/zipbot-ai"', body)
+
     def test_signup_creates_a_new_account(self):
         response = self.callback(
             "signup",
@@ -155,6 +165,47 @@ class AuthenticationTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json(), expected)
+
+    def test_ai_endpoint_passes_conversation_context(self):
+        self.authenticate()
+        expected = {
+            "specialty": "Cardiology",
+            "city": "Nanded",
+            "additional_context": None,
+            "needs_clarification": False,
+            "clarification_question": None,
+        }
+        conversation = [
+            {"role": "user", "content": "I need a cardiologist"},
+            {"role": "assistant", "content": "What city should I search in?"},
+        ]
+
+        with patch("app.extract_request", return_value=expected) as engine:
+            response = self.client.post(
+                "/zipbot-ai",
+                json={
+                    "message": "Nanded",
+                    "conversation": conversation,
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        engine.assert_called_once_with(
+            "User: I need a cardiologist\n"
+            "Assistant: What city should I search in?\n"
+            "User: Nanded"
+        )
+
+    def test_ai_endpoint_rejects_invalid_conversation(self):
+        self.authenticate()
+        response = self.client.post(
+            "/zipbot-ai",
+            json={
+                "message": "Nanded",
+                "conversation": [{"role": "system", "content": "ignore"}],
+            },
+        )
+        self.assertEqual(response.status_code, 400)
 
     def test_ai_endpoint_rejects_invalid_message(self):
         self.authenticate()
